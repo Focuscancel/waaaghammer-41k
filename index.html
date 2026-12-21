@@ -277,6 +277,19 @@ body.tut #endB:disabled,body.tut #depDone:disabled{background:#33363b;color:#808
 @media (prefers-reduced-motion:reduce){.dpc{animation:none}}
 </style>
 <div id="docPop"></div>
+<style>
+#invO{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;padding:16px;background:#0b0907 center/cover no-repeat;overflow:auto}
+#invO.on{display:flex}#invO::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,#0006 0,#000c 75%);pointer-events:none}
+.invc{position:relative;width:min(460px,94vw);background:linear-gradient(#272016f2,#16130ef2);border:2px solid #e8b931;border-radius:16px;padding:18px 20px;box-shadow:0 16px 48px #000d;text-align:center}
+.invk{font:600 11px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#e8b931}
+.invc h2{font:700 26px/1.15 "Chakra Petch",sans-serif;margin:8px 0 12px;color:#f5ecd2}
+.invc p{font-size:14px;line-height:1.5;color:#e2d9c2;margin:0 0 12px}
+.invvs{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 14px}.invvs>div{flex:1;background:#0f0c07aa;border:1px solid #4a3a1a;border-radius:10px;padding:8px 6px}
+.invvs small{display:block;font-size:11px;color:#a89c7d;margin-bottom:2px}.invvs b{font:700 18px "Chakra Petch",sans-serif}.invvs>span{font:700 16px "Chakra Petch",sans-serif;color:#e8b931}
+.invn{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;font-size:13px;color:#cfc4a6;margin:4px 0 0}.invn input{min-height:42px;padding:6px 10px;border-radius:9px;border:1px solid #6b5520;background:#0b0d10;color:var(--ink);font:500 16px Inter,sans-serif}
+.invb{display:flex;gap:8px;justify-content:center;margin-top:14px}.invb button{min-width:130px}
+</style>
+<div id="invO"></div>
 <div id="splash" role="dialog" aria-modal="true" aria-labelledby="splT"><div class="spl">
  <h1 id="splT">Waaaghammer 41k<span class="sub">Battle Sim</span></h1>
  <canvas id="duel" aria-hidden="true"></canvas>
@@ -1658,18 +1671,37 @@ function copyInvite(id){const url=location.origin+location.pathname+"?game="+enc
  const done=()=>toast("Invite link copied. Send it to your friend.",null);
  if(navigator.share&&COMPACT){navigator.share({title:"Waaaghammer 41k: join my battle",url}).catch(()=>{});return}
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>prompt("Copy this invite link:",url));else prompt("Copy this invite link:",url)}
-async function checkInvite(){if(!INV||!LOB.me||checkInvite.done)return;checkInvite.done=1;try{history.replaceState(null,"",location.pathname)}catch(e){}
- try{const s=await LOB.db.collection("games").doc(INV).get();if(!s.exists){toast("That invite link's game no longer exists.",null);return}const d=s.data(),pl=Array.isArray(d.players)?d.players:[];
-  if(pl.includes(LOB.me))netOpen(INV);else if(!pl[1])netJoin(INV,null);else toast("That game already has two players.",null)}catch(e){toast("Couldn't open the invited game.",null)}}
+// ---- invitation screen (opened from an invite link)
+function invShow(html){const o=$("invO");o.innerHTML=`<div class="invc" role="dialog" aria-modal="true" aria-labelledby="invT">${html}</div>`;o.classList.add("on");spl.classList.remove("on")}
+function invClose(menu){$("invO").classList.remove("on");$("invO").innerHTML="";try{history.replaceState(null,"",location.pathname)}catch(e){}if(menu)showSplash()}
+function invMsg(t,sub){invShow(`<div class="invk">Waaaghammer 41k · Battle invitation</div><h2 id="invT">${t}</h2>${sub?`<p>${sub}</p>`:""}<div class="invb"><button id="invM">Main menu</button></div>`);$("invM").onclick=()=>invClose(true)}
+async function checkInvite(){if(!INV||!LOB.me||checkInvite.done)return;checkInvite.done=1;const me=LOB.me;
+ let d;try{const s=await LOB.db.collection("games").doc(INV).get();if(!s.exists){invMsg("This battle no longer exists","The player who sent the invite may have removed it. Ask them for a new link.");return}d=s.data()}
+ catch(e){invMsg("Couldn't load the invitation","Check your connection and open the link again.");return}
+ harvestNames([{d}]);const pl=Array.isArray(d.players)?d.players:[],a=Array.isArray(d.armies)?d.armies:[],host=LOB.names[pl[0]]||"A friend",F0=FAC[a[0]],F1=FAC[a[1]];
+ if(LOB.me!==me){checkInvite.done=0;return}
+ if(pl.includes(me)){invShow(`<div class="invk">Waaaghammer 41k · Battle invitation</div><h2 id="invT">You're already in this battle</h2><p>${esc(F0?F0.n:"?")} vs ${esc(F1?F1.n:"?")} · you are Player ${pl.indexOf(me)+1}</p><div class="invb"><button id="invM">Main menu</button><button class="pri" id="invGo">Continue battle</button></div>`);
+  $("invM").onclick=()=>invClose(true);$("invGo").onclick=()=>{invClose(false);netOpen(INV)};return}
+ if(pl[1]||d.status=="over"){invMsg("This battle is already full",`${esc(host)}'s game already has two players.`);return}
+ invShow(`<div class="invk">Waaaghammer 41k · Battle invitation</div>
+  <h2 id="invT"><span style="color:#9cc0ff">${esc(host)}</span> challenges you to battle</h2>
+  <div class="invvs"><div><small>Player 1 · ${esc(host)}</small><b style="color:${F0?F0.c:"#ccc"}">${esc(F0?F0.n:"?")}</b></div><span>VS</span><div><small>Player 2 · you</small><b style="color:${F1?F1.c:"#ccc"}">${esc(F1?F1.n:"?")}</b></div></div>
+  <p>The armies are already chosen. You'll command the <b>${esc(F1?F1.n:"?")}</b>. Turns are played one at a time, so you don't both need to be online at once.</p>
+  <label class="invn">Your name <input id="invName" maxlength="24" value="${esc(guestName())}" placeholder="e.g. Brother Guest"></label>
+  <div class="invb"><button id="invM">Not now</button><button class="pri" id="invGo">Join battle</button></div>`);
+ const go=async()=>{const n=$("invName").value.trim().slice(0,24);if(!n){$("invName").focus();toast("Type a name so your opponent knows who you are.",null);return}
+  LOB.myName=n;LOB.names[LOB.me]=n;try{localStorage.setItem("guestName",n)}catch(e){}authBar();const b=$("invGo");b.disabled=true;b.textContent="Joining…";
+  invClose(false);await netJoin(INV,null);if(!NET)showSplash()};
+ $("invGo").onclick=go;$("invName").onkeydown=e=>{if(e.key=="Enter")go()};$("invM").onclick=()=>invClose(true);setTimeout(()=>$("invName").focus({preventScroll:true}),50)}
 async function lobbyFirebase(){const m=$("lobMsg");
  if(location.protocol=="file:"){m.textContent="Online play works on the hosted site (focuscancel.github.io/waaaghammer-41k), not from a downloaded copy.";return}
- if(INV)setTimeout(()=>{if(!S||S.over)openSetup("online")},400);
+ if(INV)invShow(`<div class="invk">Waaaghammer 41k · Battle invitation</div><h2 id="invT">Loading your invitation…</h2>`);
  m.textContent="Connecting…";
  try{if(!window.firebase){await loadJs(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app-compat.js`);await Promise.all(["auth","firestore"].map(k=>loadJs(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${k}-compat.js`)))}}
- catch(e){m.textContent="Couldn't load online play. Check your connection and reload the page.";return}
+ catch(e){m.textContent="Couldn't load online play. Check your connection and reload the page.";if(INV)invMsg("Couldn't reach the game server","Check your connection and open the invite link again.");return}
  const fb=window.firebase;if(!fb.apps.length)fb.initializeApp(FBCFG);LOB.fb=true;LOB.auth=fb.auth();LOB.db=fb.firestore();
   LOB.auth.onAuthStateChanged(u=>{(LOB.unsubs||[]).forEach(f=>{try{f()}catch(e){}});LOB.unsubs=[];LOB.mine=[];LOB.open=[];LOB.ready=false;LOB.seen=false;LOB.turnMine={};
-  if(!u){LOB.me=null;LOB.myName="";authBar();m.style.display="";m.textContent=INV?"Enter a name to join the game you were invited to.":"Enter a name to create or join online games. Your games are saved on this device and browser.";$("myGames").innerHTML="";$("openGames").innerHTML="";if(MODE=="online")setMode("online");return}
+  if(!u){if(INV&&!checkInvite.done&&!checkInvite.si){checkInvite.si=1;setTimeout(()=>LOB.auth.signInAnonymously().catch(()=>invMsg("Couldn't sign in as a guest","Check your connection and open the invite link again.")),0)}LOB.me=null;LOB.myName="";authBar();m.style.display="";m.textContent=INV?"Enter a name to join the game you were invited to.":"Enter a name to create or join online games. Your games are saved on this device and browser.";$("myGames").innerHTML="";$("openGames").innerHTML="";if(MODE=="online")setMode("online");return}
   LOB.me=u.uid;LOB.myName=(guestName()||u.displayName||"Player").slice(0,24);LOB.names[u.uid]=LOB.myName;authBar();if(MODE=="online")setMode("online");m.textContent="Loading your games…";
   const t=setTimeout(()=>{if(!LOB.ready)m.textContent="Still connecting to online games…"},10000);watchGames(t);checkInvite()})}
 
@@ -1681,7 +1713,7 @@ const IC={
  cmp:'<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
  opt:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2"/></svg>',
  res:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>'};
-const spl=$("splash");spl.style.backgroundImage=`url(${SCBG[0]})`;
+const spl=$("splash");spl.style.backgroundImage=`url(${SCBG[0]})`;$("invO").style.backgroundImage=`url(${SCBG[1]||SCBG[0]})`;
 function mbtn(id,ic,t,sub,cls=""){return `<button class="mb ${cls}" id="${id}"><span class="mi">${IC[ic]}</span><span><span class="mt">${t}</span>${sub?`<small>${sub}</small>`:""}</span>${cls.includes("soon")?'<span class="badge">Coming soon</span>':""}</button>`}
 function menuHTML(){const inGame=S&&!S.over&&!TUT;
  $("splMenu").innerHTML=(inGame?mbtn("mRes","res","Resume battle","Back to the game in progress","pri"):"")+
@@ -1823,7 +1855,7 @@ function tutDone(){TUT.over=true;S.over=true;$("tutSvg").innerHTML="";const box=
  const w=box.offsetWidth,h=box.offsetHeight;const de=document.documentElement;box.style.left=Math.round((de.clientWidth-w)/2)+"px";box.style.top=Math.round(Math.max(10,(de.clientHeight-h)/2))+"px";
  SFX.play("win");draw();panel("Tutorial complete")}
 function tutStop(){if(!TUT)return;TUT.over=true;TUT=null;document.body.classList.remove("tut");$("tutBox").classList.remove("on");$("tutSvg").innerHTML="";if(S)S.over=true}
-showSplash();
+if(!INV)showSplash();
 
 
 // ---------------- Primary Missions (mission deck) ----------------
