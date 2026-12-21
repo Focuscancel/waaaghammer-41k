@@ -761,7 +761,7 @@ const oddsCol=p=>p>=.67?"#7bd88f":p>=.34?"#f2c94c":"#ff8a73";
 function oddsTxt(o){return o.need?`Needs ${o.need}″ · ${Math.round(o.p*100)}%`:"Path blocked · 0%"}
 async function doMove(u,t,R=S.reach){const fb=engagedWith(u).length>0;const from=[u.x,u.y];
  let path=[[t.x,t.y]];if(R&&R.par){let c=[t.x,t.y],g=0;while(R.par[c[0]+","+c[1]]&&g++<60){c=R.par[c[0]+","+c[1]];path.unshift(c)}}else path.unshift(from);
- const mk=fb?"fb":u.f.adv?"adv":"move";if(path.length>1)rec({t:"mv",id:u.id,path,mk,adv:u.f.advR||0});
+ const mk=fb?"fb":u.f.adv?"adv":"move";if(path.length>1)rec({t:"mv",id:u.id,p:path.flat(),mk,adv:u.f.advR||0});
  u.x=t.x;u.y=t.y;u.f.moved=1;if(fb){u.f.fb=1;log(`${u.n} falls back`,u.owner)}S.mode=null;S.reach=null;
  if(path.length>1){const tp=path.map(([x,y])=>iso(x+.5,y+.5));let tl=0;for(let i=1;i<tp.length;i++)tl+=Math.hypot(tp[i][0]-tp[i-1][0],tp[i][1]-tp[i-1][1]);(S.trails=S.trails||[]).push({pts:tp,kind:mk,adv:u.f.advR||0,t0:performance.now(),dur:(ANIM&&!RM)?Math.min(1600,220+tl*3.2):0})}
  if(ANIM&&!RM&&path.length>1){const pts=path.map(([x,y])=>{const [a,b]=iso(x+.5,y+.5);return [a,b]});let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
@@ -1564,20 +1564,20 @@ function unpackState(str){const d=JSON.parse(str),cl=v=>String(v==null?"":v).rep
  st.wrecks=(d.wrecks||[]).map(w=>({u:st.units.find(u=>u.id==w.id),x:num(w.x),y:num(w.y),kind:["fall","boom","phase"].includes(w.kind)?w.kind:"fall"})).filter(w=>w.u);return st}
 function readCfg(){return [0,1].map(p=>({f:$("f"+p).value,ai:MODE=="online"?false:$("ai"+p).value=="1",extra:$("ex"+p).checked&&!!EXTRA[$("f"+p).value],mob:$("mob"+p).checked&&$("f"+p).value=="ork",grots:$("f"+p).value=="ork"?+$("grot"+p).value:0,herd:$("herd"+p).checked,gun:$("gun"+p).value,nobm:$("nob"+p).value}))}
 function netPush(resume,result){if(!NET||NET.applying)return;
- const d={state:packState(),ev:(NET.ev||[]).slice(-60),resume,turn:resume=="over"?-1:actor(),seq:++NET.seq,round:S.round,updated:new Date().toISOString()};NET.ev=[];if(resume=="over"){d.status="over";d.result=result||null}
- NET.resume=resume;if(d.turn>=0&&d.turn!=NET.seat)NET.base=new Map(S.units.filter(u=>u.owner==NET.seat).map(u=>[u.id,alive(u).length]));const ref=NET.ref;NET.q=NET.q.then(()=>ref.update(d)).catch(e=>netErr(e));
+ const evs=(NET.ev||[]).slice(-60),d={state:packState(),ev:evs,resume,turn:resume=="over"?-1:actor(),seq:++NET.seq,round:S.round,updated:new Date().toISOString()};NET.ev=[];if(resume=="over"){d.status="over";d.result=result||null}
+ NET.resume=resume;if(d.turn>=0&&d.turn!=NET.seat)NET.base=new Map(S.units.filter(u=>u.owner==NET.seat).map(u=>[u.id,alive(u).length]));const ref=NET.ref,me=NET;NET.q=NET.q.then(()=>ref.update(d)).catch(e=>{me.ev=evs.concat(me.ev||[]).slice(-60);netErr(e)});
  if(resume!="over"&&d.turn!=NET.seat){draw();panel()}}
-function netErr(e){const c=e&&e.code;toast(c=="permission-denied"?"The server refused that move. Make sure you're signed in with the account that is playing this game.":c=="quota_exceeded"||c=="resource-exhausted"?"The game couldn't be saved: the online storage is full. Remove some finished games.":c=="invalid_argument"?"Your move couldn't be saved: you need edit access to this simulator to play online.":"Your last move couldn't be saved. Check your connection; the game will keep trying.",null)}
+function netErr(e){const c=e&&e.code;try{console.error("Online save failed",e)}catch(x){}toast(c=="invalid-argument"?"This move couldn't be saved (the game sent data the server can't store). Please tell the developer: "+String(e&&e.message||c).slice(0,120):c=="permission-denied"?"The server refused that move. Make sure you're signed in with the account that is playing this game.":c=="quota_exceeded"||c=="resource-exhausted"?"The game couldn't be saved: the online storage is full. Remove some finished games.":c=="invalid_argument"?"Your move couldn't be saved: you need edit access to this simulator to play online.":"Your last move couldn't be saved. Check your connection; the game will keep trying.",null)}
 function netLeave(){if(NET){try{NET.unsub&&NET.unsub()}catch(e){}NET=null;$("netPill")&&$("netPill").remove()}$("linkB").style.display="none"}
-async function netOpen(id){netLeave();const db=LOB.db;if(!db)return;const ref=db.collection("games").doc(id);
- NET={id,ref,seat:0,seq:-1,q:Promise.resolve(),applying:false,players:null,oppName:"",resume:""};const me=NET;
+async function netOpen(id,joining){netLeave();const db=LOB.db;if(!db)return;const ref=db.collection("games").doc(id);
+ NET={id,ref,seat:0,seq:-1,q:Promise.resolve(),applying:false,players:null,oppName:"",resume:"",joining:joining?performance.now():0};const me=NET;
  $("setup").style.display="none";$("splash").classList.remove("on");$("hint").textContent="Loading the game…";
  const t=setTimeout(()=>{if(NET===me&&me.seq<0)$("hint").textContent="Can't reach the game yet. It will appear when the connection returns."},10000);
  me.unsub=ref.onSnapshot(snap=>{if(NET!==me)return;clearTimeout(t);if(!snap.exists){if(!snap.metadata.fromCache){toast("That game was removed.",null);netLeave();$("setup").style.display="flex"}return}
-  const d=snap.data();harvestNames([{d}]);me.players=Array.isArray(d.players)?d.players:[null,null];const si=me.players.indexOf(LOB.me);if(si<0){toast("You're not a player in that game.",null);netLeave();$("setup").style.display="flex";return}me.seat=si;
+  const d=snap.data();harvestNames([{d}]);me.players=Array.isArray(d.players)?d.players:[null,null];const si=me.players.indexOf(LOB.me);if(si<0&&(snap.metadata.fromCache||(me.joining&&performance.now()-me.joining<15000*_k)))return;if(si<0){toast("You're not a player in that game.",null);netLeave();$("setup").style.display="flex";return}me.seat=si;
   const opp=me.players[1-si];me.oppName=opp?(LOB.names[opp]||""):"";if(opp&&!LOB.names[opp])nameOf([opp]).then(()=>{if(NET===me){me.oppName=LOB.names[opp]||"";panel()}});
   if(typeof d.seq!="number"||d.seq<=me.seq||snap.metadata.hasPendingWrites){if(S)panel();return}
-  const first=me.seq<0,next=!first&&d.seq==me.seq+1;me.seq=d.seq;me.resume=d.resume;me.q2=(me.q2||Promise.resolve()).then(()=>next&&NET===me?replay(d.ev):null).catch(()=>{}).then(()=>{if(NET===me)applyGame(d,first)})},e=>{if(NET===me){clearTimeout(t);$("hint").textContent="Lost the connection to this game. Reopen it from New game.";}})}
+  const first=me.seq<0,next=!first;me.seq=d.seq;me.resume=d.resume;me.q2=(me.q2||Promise.resolve()).then(()=>next&&NET===me?replay(d.ev):null).catch(()=>{}).then(()=>{if(NET===me)applyGame(d,first)})},e=>{if(NET===me){clearTimeout(t);$("hint").textContent="Lost the connection to this game. Reopen it from New game.";}})}
 function applyGame(d,first){let st;try{st=unpackState(d.state)}catch(e){toast("That game's saved data couldn't be read.",null);return}
  const before=!first&&NET.base?NET.base:null;
  rollTok++;clearMat();bsKill();S=st;ANIM=$("animCk").checked;BSC_ON=$("bscCk").checked;$("setup").style.display="none";$("endS").style.display="none";setTimeout(msOnlineReveal,300);
@@ -1630,8 +1630,8 @@ async function netCreate(){const db=LOB.db;if(!db||!LOB.me)return;const b=$("sta
  catch(e){b.disabled=false;S=null;const c=e&&e.code;toast(c=="permission-denied"?"The server refused to create the game. Check that the Firestore rules are published.":c=="invalid_argument"?"You need edit access to this simulator to create online games.":c=="quota_exceeded"||c=="resource-exhausted"?"Online storage is full. Remove some finished games first.":"Couldn't create the game. Try again in a moment.",null)}}
 async function netJoin(id,btn){const db=LOB.db;if(!db||!LOB.me)return;btn=btn||{};btn.disabled=true;const ref=db.collection("games").doc(id);
  if(LOB.fb){try{await db.runTransaction(async tx=>{const s=await tx.get(ref);const d=s.exists?s.data():null;if(!d||!Array.isArray(d.players)||d.players[1]){const e=new Error("taken");e.code="taken";throw e}
-   tx.update(ref,{p1:LOB.me,players:[d.players[0],LOB.me],status:"playing",["names."+LOB.me]:LOB.myName||"Player 2",updated:new Date().toISOString()})});netOpen(id)}
-  catch(e){btn.disabled=false;toast(e&&e.code=="taken"?"That game has already been taken.":e&&e.code=="permission-denied"?"The server refused the join. Check that the Firestore rules are published.":"Couldn't join that game. Try again.",null)}return}
+   tx.update(ref,{p1:LOB.me,players:[d.players[0],LOB.me],status:"playing",["names."+LOB.me]:LOB.myName||"Player 2",updated:new Date().toISOString()})});netOpen(id,true)}
+  catch(e){btn.disabled=false;try{console.error("Join failed",e)}catch(x){}toast(e&&e.code=="taken"?"That game has already been taken.":e&&e.code=="permission-denied"?"The server refused the join. Check that the Firestore rules are published.":"Couldn't join that game ("+(e&&e.code||"error")+"). Try again.",null)}return}
  try{const l=await ref.acquire({holder:LOB.me,ttlMs:5000});if(!l.acquired){toast("Someone else is joining that game right now.",null);btn.disabled=false;return}
   const s=await ref.get();const d=s.exists?s.data():null;if(!d||!Array.isArray(d.players)||d.players[1]){toast("That game has already been taken.",null);btn.disabled=false;return}
   await ref.update({players:[d.players[0],LOB.me],status:"playing",updated:new Date().toISOString()});netOpen(id)}
@@ -1972,7 +1972,7 @@ async function replay(ev){if(!Array.isArray(ev)||!ev.length||!S||!ANIM||RM)retur
  RPL.on=true;RPL.skip=false;S.busy=true;S.sel=null;S.mode=null;S.reach=null;S.targets=[];draw();panel();
  const nm=NET&&NET.oppName||"Your opponent";$("hint").textContent=`${nm}'s moves · click the board to skip`;
  try{for(const e of ev.slice(0,60)){if(RPL.skip||!S)break;
-  if(e.t=="mv"){const u=U(e.id);if(!u||!alive(u).length||!Array.isArray(e.path)||!e.path.every(okXY))continue;
+  if(e.t=="mv"){const u=U(e.id),fl=Array.isArray(e.p)?e.p:[];e.path=[];for(let i=0;i+1<fl.length;i+=2)e.path.push([fl[i],fl[i+1]]);if(!u||!alive(u).length||e.path.length<2||!e.path.every(okXY))continue;
    const pts=e.path.map(([x,y])=>iso(x+.5,y+.5));let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
    const dur=Math.min(1600,220+len*3.2)*F,last=e.path[e.path.length-1];u.x=last[0];u.y=last[1];S.focus={a:u,b:u};
    (S.trails=S.trails||[]).push({pts,kind:["move","adv","fb"].includes(e.mk)?e.mk:"move",adv:+e.adv||0,t0:performance.now(),dur});
@@ -1985,17 +1985,18 @@ async function replay(ev){if(!Array.isArray(ev)||!ev.length||!S||!ANIM||RM)retur
    await sleep(CH_R*F);delete u.anim}
   else if(e.t=="cf"){const u=U(e.id),t=U(e.tid);if(!u)continue;if(t)faceTo(u,t.x,t.y);S.focus={a:u,b:t||u};fx(u,`Charge failed (${+e.roll||"?"})`,"#c9ced4");await wait(700)}
   else if(e.t=="at"){const a=U(e.a),b=U(e.b);if(!a||!b||!alive(b).length)continue;faceTo(a,b.x,b.y);if(e.melee)faceTo(b,a.x,a.y);S.focus={a,b};
-   const n=Math.max(1,Math.min(6,+e.n||3)),FL=S.fxLine={a,b,melee:!!e.melee,burst:{n,t0:performance.now()+150},strike:{t0:performance.now()}};
+   const n=Math.max(1,Math.min(6,+e.n||3)),FL=S.fxLine={a,b,melee:!!e.melee,burst:{n,t0:performance.now()+250},strike:{t0:performance.now()}};S.targets=[b];
+   if(!e.melee)fx(a,a.fac=="nec"?"Firing!":"Open fire!","#ffe36a");
    if(e.melee){setTimeout(()=>{if(S.fxLine!==FL)return;const [ax,ay]=iso(a.x+.5,a.y+.5),[bx,by]=iso(b.x+.5,b.y+.5),L=Math.hypot(bx-ax,by-ay)||1;
      b.shove={t0:performance.now(),dx:(bx-ax)/L,dy:(by-ay)/L};SFX.play("clash");S.slashes.push({x:bx,y:by-30,dx:(bx-ax)/L,t0:performance.now()})},ST_HIT/_k);await sleep(ST_HIT+350)}
-   else await sleep(150+n*BR_GAP+BR_FLY+250);
-   if(S.fxLine===FL)S.fxLine=null;const dmg=Math.max(0,+e.dmg||0);
+   else await sleep(250+(n*BR_GAP+BR_FLY+BR_PAUSE)+n*BR_GAP+BR_FLY+200);
+   if(S.fxLine===FL)S.fxLine=null;S.targets=[];const dmg=Math.max(0,+e.dmg||0);
    if(e.dead){const kind=isVeh(b)||b.sp=="trike"?"boom":b.fac=="nec"?"phase":"fall",[ax]=iso(a.x+.5,a.y+.5),[bx]=iso(b.x+.5,b.y+.5);
     b.models.forEach(m=>{m.alive=false;m.w=0});SFX.play(kind=="boom"?"boom":kind=="phase"?"phaseout":"fall");
     S.deaths.push({u:b,x:b.x,y:b.y,kind,dir:bx>=ax?1:-1,t0:performance.now(),burst:false});if(kind=="boom")S.shake={t0:performance.now(),dur:450};fx(b,"SLAIN","#ffd2c8");await wait(900)}
    else{if(dmg)b.models[0].w=Math.max(1,b.models[0].w-dmg);fx(b,dmg?"-"+dmg:"No damage",dmg?"#ff6a4a":"#c9ced4");await wait(450)}}
   S.focus=null}}
- finally{RPL.on=false;RPL.skip=false;if(S){S.focus=null;S.fxLine=null;S.units.forEach(u=>delete u.anim)}}}
+ finally{RPL.on=false;RPL.skip=false;if(S){S.focus=null;S.fxLine=null;S.targets=[];S.units.forEach(u=>delete u.anim)}}}
 
 function msSeenKey(id){return "msSeen:"+id}
 function msOnlineReveal(){if(!NET||!S||!S.ms)return;let seen=false;try{seen=localStorage.getItem(msSeenKey(NET.id))=="1"}catch(e){}
