@@ -844,7 +844,7 @@ function doctrine(p,d){S.doct[p].on=d;S.doct[p].used[d]=1;log(`Combat Doctrine: 
 const cv=$("cv"),cx=cv.getContext("2d");
 function tileFrom(ev){const r=cv.getBoundingClientRect();let px=(ev.clientX-r.left)*cv.width/r.width,py=(ev.clientY-r.top)*cv.height/r.height;px=(px-cv.width/2)/CAM.z+CAM.x;py=(py-cv.height/2)/CAM.z+CAM.y;
  const a=(px-OX)/(TW/2),b=(py-OY)/(TH/2);const x=Math.floor((a+b)/2),y=Math.floor((b-a)/2);return(x<0||y<0||x>=COLS||y>=ROWS)?null:{x,y}}
-let hover=null;const CAM={x:565,y:320,z:1};
+let hover=null,HOVU=null;const CAM={x:565,y:320,z:1};
 const _SPD=new WeakMap();function spAlpha(sp,x,y){let d=_SPD.get(sp);if(d===undefined){try{const c=sp.getContext?sp:Object.assign(document.createElement("canvas"),{width:sp.width,height:sp.height});if(c!==sp)c.getContext("2d").drawImage(sp,0,0);d={w:c.width,h:c.height,a:c.getContext("2d").getImageData(0,0,c.width,c.height).data}}catch(_){d=null}_SPD.set(sp,d)}
  if(!d)return 255;x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=d.w||y>=d.h)return 0;return d.a[(y*d.w+x)*4+3]}
 // the unit whose figure is under the pointer (front-most first), so clicking the model works, not just its tile
@@ -884,8 +884,8 @@ function showTip(e,full){const u=hover&&S&&S.phase>=-1?unitAt(hover.x,hover.y):n
  const br=cv.parentElement.getBoundingClientRect();let x=e.clientX-br.left+18,y=e.clientY-br.top+18;tipEl.style.display="block";
  if(x+tipEl.offsetWidth>br.width-8)x=e.clientX-br.left-tipEl.offsetWidth-18;if(y+tipEl.offsetHeight>br.height-8)y=Math.max(4,e.clientY-br.top-tipEl.offsetHeight-18);
  tipEl.style.left=x+"px";tipEl.style.top=y+"px"}
-cv.addEventListener("mousemove",e=>{hover=pointTile(e);cv.style.cursor=unitFrom(e)?"pointer":"";showTip(e)});
-cv.addEventListener("mouseleave",()=>{hover=null;tipFull=null;tipEl.style.display="none"});
+cv.addEventListener("mousemove",e=>{hover=pointTile(e);const hu=unitFrom(e);HOVU=hu||(hover&&S?unitAt(hover.x,hover.y):null);cv.style.cursor=hu?"pointer":"";showTip(e)});
+cv.addEventListener("mouseleave",()=>{hover=null;HOVU=null;tipFull=null;tipEl.style.display="none"});
 cv.addEventListener("dblclick",e=>{hover=pointTile(e);showTip(e,true)});
 async function act(fn){S.busy=true;panel();try{await fn()}finally{S.busy=false;panel()}}
 cv.addEventListener("click",e=>{
@@ -1285,7 +1285,7 @@ function bsOpen(att,tgt,melee){
  BS={on:1,gen,att:scActor(att),tgt:scActor(tgt),melee,t0:now,fade:200,appr:melee?560:620,bg:SCBI[Math.floor(Math.random()*SCBI.length)],
   hp:tgt.models[0].w,hp0:tgt.models[0].w,hpMax:mt(tgt.models[0]).W,hurt:-1e9,fin:null,parts:[],hitC:-1,stepT:0,eng:0,fac:att.fac,gun:S.cfg[att.owner].gun};
  bsc.style.opacity=0;bsc.classList.add("on");bsSize();void bsc.offsetWidth;bsc.style.opacity=1;
- bsc.onclick=()=>{skipNow=true};requestAnimationFrame(bsFrame);
+ bsc.onclick=()=>{skipNow=true};if(!BSLOOP){BSLOOP=true;requestAnimationFrame(bsFrame)}
  return sleep(BS.fade+BS.appr)}
 function bsHurt(rec){if(!BS||!BS.on)return;BS.hurt=performance.now();if(rec&&rec.dmg)BS.hp=Math.max(0,BS.hp-rec.dmg);
  const p=bsTgtPt();for(let i=0;i<10;i++)BS.parts.push({x:p[0],y:p[1],vx:2+Math.random()*4,vy:-2-Math.random()*4,g:.35,t0:BS.hurt,life:450,c:BS.tgt.u.fac=="nec"?"#9dff9d":isVeh(BS.tgt.u)||BS.tgt.u.sp=="trike"?"#ffd27a":"#c22b1a",s:3})}
@@ -1314,8 +1314,9 @@ function scShootFr(a,B,now){const m=a.m,f0=m.flash[0],f1=m.flash[m.flash.length-
  if(burstFlash(B,now))return {fr:m.flash[Math.floor(t/45)%m.flash.length],kick:1};
  if(t<win)return {fr:hold};const pt=t-win;if(post.length&&pt<post.length*85)return {fr:post[Math.floor(pt/85)]};return {fr:hold}}
 function scMuzzle(a,x,fr){if(a.proc){return [x+a.bw*.46,SC_GY-a.bh*.62]}const m=a.m;const mz=m.mz||[m.w*.9,m.h*.4];return [x+(mz[0]-m.w/2),SC_GY-(m.h-3)+mz[1]]}
+let BSLOOP=false; // only ever one battle-scene draw loop
 function bsFrame(now){
- if(!BS||!BS.on)return;const g=bq,LW=BS.LW,A=BS.att,T=BS.tgt,F=S&&S.fxLine&&S.fxLine.a===A.u?S.fxLine:null,fin=BS.fin;
+ if(!BS||!BS.on){BSLOOP=false;return}const g=bq,LW=BS.LW,A=BS.att,T=BS.tgt,F=S&&S.fxLine&&S.fxLine.a===A.u?S.fxLine:null,fin=BS.fin;
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,bsc.width,bsc.height);g.setTransform(BS.k,0,0,BS.k,0,-BS.vy*BS.k);
  let shk=0;if(fin&&fin.dead&&fin.kind=="boom"){const t=now-fin.t0;if(t<450)shk=(1-t/450)*7}const hk=now-BS.hurt;if(hk<220)shk=Math.max(shk,(1-hk/220)*3.5);
  if(shk)g.translate((Math.random()-.5)*shk*2,(Math.random()-.5)*shk);
@@ -1449,6 +1450,8 @@ function token(u,now){
  if(S.sel===u){const r=RM?0:Math.sin(now/180)*2;cx.strokeStyle="#ffe36a";cx.lineWidth=3;cx.beginPath();cx.ellipse(a,b,21+r,10.5+r/2,0,0,7);cx.stroke();cx.lineWidth=1}
  if(S.targets.includes(u)){const r=RM?0:Math.sin(now/150)*2;cx.strokeStyle="#ff5a3c";cx.lineWidth=2.5;cx.setLineDash([5,3]);cx.beginPath();cx.ellipse(a,b,23+r,11.5+r/2,0,0,7);cx.stroke();cx.setLineDash([]);cx.lineWidth=1}
  cx.lineWidth=3;cx.strokeStyle="#0008";cx.beginPath();cx.ellipse(a,b+1,15.5,7.7,0,0,7);cx.stroke();
+ if(HOVU&&HOVU.owner==u.owner&&alive(HOVU).length){const k=.5+.5*Math.sin(now/170),C=u.owner?"224,99,76":"95,143,232",g=cx.createRadialGradient(a,b,2,a,b,26);g.addColorStop(0,`rgba(${C},${.55+.25*k})`);g.addColorStop(1,`rgba(${C},0)`);
+  cx.save();cx.fillStyle=g;cx.beginPath();cx.ellipse(a,b,26,13,0,0,7);cx.fill();cx.lineWidth=3;cx.strokeStyle=`rgba(${C},${.7+.3*k})`;cx.beginPath();cx.ellipse(a,b,18+2*k,9+k,0,0,7);cx.stroke();cx.restore()}
  cx.lineWidth=2;cx.strokeStyle=u.owner?"#e0634c":"#5f8fe8";cx.beginPath();cx.ellipse(a,b,15.5,7.7,0,0,7);cx.stroke();cx.lineWidth=1;
  const flip=isFlip(u),fr=pose?pose.fr:shooting?0:frameOf(u,now);const SQ=useSheet(u.sp)?SHEETS[u.sp]:null;
  const idle=ANIM&&!RM&&!u.anim&&!pose&&!shooting&&!u.shove,fid=idle&&SQ&&SQ.aim!=null&&fidget(u,now),IP=idle?idlePose(u,now):null;const sp=sprite(u.sp,SQ?(u.anim?frameOf(u,now):pose?(pose.mfr!=null?pose.mfr:SQ.idle[0]):shooting?(SQ.ownFlash?(burstFlash(S.fxLine.burst,now)?SQ.shoot:(SQ.aim!=null?SQ.aim:SQ.idle[0])):SQ.shoot):(fid?SQ.aim:fr)):Math.min(fr,NFR[u.sp]-1),flip);cx.imageSmoothingEnabled=false;cx.globalAlpha=done&&!pose?.55:1;
@@ -1458,9 +1461,13 @@ function token(u,now){
  if(pose&&pose.rot){cx.save();cx.translate(Math.round(a),Math.round(b+4));cx.rotate(pose.rot);cx.drawImage(sp,-w/2,-h,w,h);cx.restore()}else cx.drawImage(sp,x0,y0,w,h);cx.globalAlpha=1;u._bb={x0,y0,w,h,sp,b,t:now};
  if(shooting){const gx=x0+mz[0]*(w/sp.width),gy=y0+mz[1]*(h/sp.height);if(!SQ||!SQ.ownFlash)muzzle(gx,gy,dir,now);S.fxLine.mz=[gx,gy]}
  const m=u.models[0],W=mt(m).W,wd=u.ghost?u.ghost.w:m.w;const top=SQ?y0+SQ.top*(SQ.sc||SHS)-2:b-h+4+(TOPH[u.sp]||30)*SPSC*(h/sp.height)-3;
- if(W>1&&!pose){const pw=5,tw=W*pw+1;cx.fillStyle="#000b";cx.fillRect(a-tw/2-1,top-5,tw+2,6);for(let i=0;i<W;i++){cx.fillStyle=i<wd?"#56e06a":"#5a2a30";cx.fillRect(a-tw/2+i*pw+1,top-4,pw-1,4)}}
+ if(!pose){const pw=5,tw=W*pw+1,TC=u.owner?"#e0634c":"#5f8fe8",sw=10,L=Math.round(a-(tw+sw+3)/2),bx=L+sw+3,by=top-6;
+  cx.fillStyle="#000c";cx.fillRect(bx-1,by-1,tw+2,8);cx.fillStyle=TC;cx.fillRect(bx-1,by-1,tw+2,1);cx.fillRect(bx-1,by+6,tw+2,1);cx.fillRect(bx-1,by-1,1,8);cx.fillRect(bx+tw,by-1,1,8);
+  for(let i=0;i<W;i++){cx.fillStyle=i<wd?"#56e06a":"#5a2a30";cx.fillRect(bx+i*pw+1,by+1,pw-1,4)}
+  cx.beginPath();cx.moveTo(L,by-3);cx.lineTo(L+sw,by-3);cx.lineTo(L+sw,by+4);cx.lineTo(L+sw/2,by+9);cx.lineTo(L,by+4);cx.closePath();cx.fillStyle=TC;cx.fill();cx.strokeStyle="#000";cx.stroke();
+  cx.font="700 8px Chakra Petch,sans-serif";cx.textAlign="center";cx.fillStyle="#fff";cx.fillText(u.owner?"2":"1",L+sw/2,by+5)}
  const tag=riled(u)?["RILED","#ff6a4a"]:u.shock?["SHOCKED","#ffef7a"]:null;
- if(tag){cx.font="700 10px Chakra Petch,sans-serif";cx.textAlign="center";cx.lineWidth=3;cx.strokeStyle="#000";cx.strokeText(tag[0],a,top-9);cx.fillStyle=tag[1];cx.fillText(tag[0],a,top-9);cx.lineWidth=1}
+ if(tag){cx.font="700 10px Chakra Petch,sans-serif";cx.textAlign="center";cx.lineWidth=3;cx.strokeStyle="#000";cx.strokeText(tag[0],a,top-12);cx.fillStyle=tag[1];cx.fillText(tag[0],a,top-12);cx.lineWidth=1}
 }
 // ---------------- panels ----------------
 function phaseBar(){
@@ -1756,7 +1763,7 @@ function menuHTML(){const inGame=S&&!S.over&&!TUT;
  $("mOpt").onclick=()=>showOpts(true)}
 function showOpts(on){$("splMenu").style.display=on?"none":"flex";$("splOpts").style.display=on?"flex":"none";
  if(on){$("oSnd").checked=SFX.on;$("oSnd").focus()}else $("mOpt").focus()}
-function showSplash(){if(TUT)tutStop(true);menuHTML();showOpts(false);$("splNote").textContent="";spl.classList.add("on");$("setup").style.display="none";$("endS").style.display="none";requestAnimationFrame(duelFrame);setTimeout(()=>{const b=spl.querySelector(".mb.pri")||$("mTut");b&&b.focus({preventScroll:true})},60)}
+function showSplash(){if(TUT)tutStop(true);menuHTML();showOpts(false);$("splNote").textContent="";spl.classList.add("on");$("setup").style.display="none";$("endS").style.display="none";if(!DUELLOOP){DUELLOOP=true;requestAnimationFrame(duelFrame)}setTimeout(()=>{const b=spl.querySelector(".mb.pri")||$("mTut");b&&b.focus({preventScroll:true})},60)}
 function hideSplash(){spl.classList.remove("on")}
 function openSetup(mode){hideSplash();if(TUT)tutStop(true);$("endS").style.display="none";$("setup").style.display="flex";if(mode=="online"){if(NET)netLeave();setMode("online")}else setMode("local")}
 const OPTK="opts";function saveOpts(){try{localStorage.setItem(OPTK,JSON.stringify({anim:$("animCk").checked,bsc:$("bscCk").checked,speed:SPEED}))}catch(e){}}
@@ -1773,7 +1780,7 @@ $("oBack").onclick=()=>showOpts(false);
 $("setBack").onclick=()=>showSplash();
 // little duel on the title screen
 const dc=$("duel"),dq=dc.getContext("2d");
-function duelFrame(now){if(!spl.classList.contains("on"))return;
+let DUELLOOP=false;function duelFrame(now){if(!spl.classList.contains("on")){DUELLOOP=false;return}
  const r=dc.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(dc.width!==W||dc.height!==H){dc.width=W;dc.height=H}
  dq.setTransform(1,0,0,1,0,0);dq.clearRect(0,0,W,H);const k=H/230;dq.setTransform(k,0,0,k,0,0);const LW=W/k;dq.imageSmoothingEnabled=false;
  const gy=212,t=now%4200;
@@ -1830,7 +1837,7 @@ function tutGo(i){while(i<TSTEPS.length&&TSTEPS[i].skip&&TSTEPS[i].skip())i++;
  TUT.i=i;TUT.seen=0;const s=TSTEPS[i];if(s.enter)s.enter();
  $("tutN").textContent=`Step ${i+1} of ${TSTEPS.length}`;$("tutT").textContent=s.t;$("tutX").style.display="";$("tutNext").style.display="";$("tutEnd").innerHTML="";
  $("tutBox").classList.add("on");panel();tutRender(true);if(i)SFX.play("tick");
- requestAnimationFrame(tutLoop)}
+ tutLoopGo()}
 function tutTarget(s){const g=s.tgt&&s.tgt();if(!g)return null;let r=null;
  if(g.el){if(!g.el.isConnected||!g.el.offsetParent&&g.el!==document.body)return null;const b=g.el.getBoundingClientRect();if(!b.width&&!b.height)return null;r={l:b.left,t:b.top,r:b.right,b:b.bottom,el:g.el}}
  else{const c=cv.getBoundingClientRect(),k=c.width/cv.width,sp=(wx,wy)=>[c.left+(cv.width/2+(wx-CAM.x)*CAM.z)*k,c.top+(cv.height/2+(wy-CAM.y)*CAM.z)*k];
@@ -1843,7 +1850,8 @@ function tutRender(first){const s=TSTEPS[TUT.i],ok=!s.done||s.done();
  if(s.act){a.className="tact"+(ok&&!s.opt?" ok":"");a.innerHTML=`<span class="tci">${ok&&!s.opt?"✓":"▶"}</span><span>${s.act}</span>`}
  const nb=$("tutNext");nb.disabled=!ok;nb.textContent="Next ▸";nb.style.display=TUT.i==TSTEPS.length-1?"none":"";TUT.ok=ok;
  if(first){const g=s.tgt&&s.tgt(),el=g&&(g.el||((g.u||g.zone)&&cv));if(el&&el.isConnected){const b=el.getBoundingClientRect(),vh=document.documentElement.clientHeight;if(b.top<0||b.bottom>vh)el.scrollIntoView({block:el===cv?"start":"center",behavior:"smooth"})}}}
-function tutLoop(){if(!TUT||TUT.i<0||TUT.over)return;const s=TSTEPS[TUT.i],box=$("tutBox"),svg=$("tutSvg");
+let TUTLOOP=false;function tutLoopGo(){if(!TUTLOOP){TUTLOOP=true;requestAnimationFrame(tutLoop)}}
+function tutLoop(){if(!TUT||TUT.i<0||TUT.over){TUTLOOP=false;return}const s=TSTEPS[TUT.i],box=$("tutBox"),svg=$("tutSvg");
  const ok=!s.done||s.done();if(ok!==TUT.ok){tutRender(false);panel();if(ok&&s.act&&!s.opt){SFX.play("tick");$("tutNext").focus({preventScroll:true})}}
  const busy=S.busy||(BS&&BS.on)||dv.classList.contains("full");box.classList.toggle("hide",!!busy);
  const T=busy?null:tutTarget(s);
