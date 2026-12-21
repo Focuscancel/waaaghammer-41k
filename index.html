@@ -37,6 +37,7 @@ header h1{font-size:24px;letter-spacing:.5px}
   <div class="phases" id="phases"></div>
   <div class="sp"></div>
   <div class="score"><span class="vp" id="vp0">P1 0 VP</span><span class="vp" id="vp1">P2 0 VP</span></div>
+  <button id="linkB" title="Copy the game link (to invite or rejoin)" aria-label="Copy the game link" style="display:none">🔗</button>
   <button id="spdB" title="Game speed">1×</button>
   <button id="sndB" aria-label="Sound effects on" title="Sound effects">🔊</button>
   <button id="newBtn">Menu</button>
@@ -327,7 +328,8 @@ body.tut #endB:disabled,body.tut #depDone:disabled{background:#33363b;color:#808
 </div>
 
 <style>/* phone and touch */
-#zoomC{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:2} #zoomC button{width:40px;height:40px;min-height:0;padding:0;font:700 20px/1 "Chakra Petch",sans-serif;background:#0b0d10cc;border-color:#ffffff22;border-radius:10px} @media (max-width:900px),(max-height:560px){  header{padding:6px 10px;gap:6px 10px;flex-wrap:nowrap}header h1{display:none}.turn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}  .phases{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1}.phases::-webkit-scrollbar{display:none}.ph{font-size:11px;padding:3px 8px;white-space:nowrap}.sp{display:none}  .score{font-size:13px;gap:4px}.vp{padding:2px 6px}#newBtn,#spdB{min-height:34px;padding:4px 8px;font:700 14px "Chakra Petch",sans-serif;white-space:nowrap;min-width:44px}#spdB.fast{border-color:#e8b931;color:#e8b931}#spdB.instant{border-color:#ff8a3a;color:#ffb07a}
+#zoomC{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:2} #zoomC button{width:40px;height:40px;min-height:0;padding:0;font:700 20px/1 "Chakra Petch",sans-serif;background:#0b0d10cc;border-color:#ffffff22;border-radius:10px} @media (max-width:900px),(max-height:560px){  header{padding:6px 10px;gap:6px 10px;flex-wrap:nowrap}header h1{display:none}.turn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}  .phases{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1}.phases::-webkit-scrollbar{display:none}.ph{font-size:11px;padding:3px 8px;white-space:nowrap}.sp{display:none}  .score{font-size:13px;gap:4px}.vp{padding:2px 6px}#newBtn,#linkB{min-height:34px;padding:4px 9px;font-size:15px;white-space:nowrap}
+#spdB{min-height:34px;padding:4px 8px;font:700 14px "Chakra Petch",sans-serif;white-space:nowrap;min-width:44px}#spdB.fast{border-color:#e8b931;color:#e8b931}#spdB.instant{border-color:#ff8a3a;color:#ffb07a}
 #sndB{min-height:34px;padding:4px 10px;font-size:13px;white-space:nowrap}  .netpill{display:none}.board{padding:0}.legend{display:none}.hint{font-size:11px;left:6px;bottom:6px;max-width:60%}  #abil.docked{position:static;max-width:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}#abil.docked:empty{display:none}#abil.docked .ah{width:100%;background:none;padding:0;color:var(--acc)}#abil.docked .ab{min-height:36px;padding:4px 10px;font-size:13px}#abil.docked .tt{left:0;right:auto;top:calc(100% + 6px);width:min(280px,86vw)}  .fgo .ft{font-size:40px;letter-spacing:3px}.fgo .fi{padding:10px 26px 8px;gap:10px}.fgo svg{width:30px;height:30px}  #banner.small{top:30%} } @media (max-width:900px) and (orientation:portrait){  main{display:block;min-height:0}.board{position:sticky;top:0;z-index:3;box-shadow:0 6px 14px #0008}  aside{border-left:0;border-top:1px solid var(--line);padding:10px;gap:10px} } @media (max-height:560px) and (orientation:landscape){  main{grid-template-columns:minmax(0,1fr) 270px;min-height:0}  aside{max-height:calc(100dvh - var(--hh,48px));overflow-y:auto;padding:8px;gap:8px}aside .card{padding:9px} }
 </style>
 <script>
@@ -666,7 +668,7 @@ async function resolve(att,tgt,melee){
  if(melee&&ANIM&&!RM){const hit=()=>{if(S.fxLine!==FL)return;const [ax,ay]=iso(att.x+.5,att.y+.5),[bx,by]=iso(tgt.x+.5,tgt.y+.5),L=Math.hypot(bx-ax,by-ay)||1;
    tgt.shove={t0:performance.now(),dx:(bx-ax)/L,dy:(by-ay)/L};SFX.play("clash");S.slashes.push({x:bx,y:by-30,dx:(bx-ax)/L,t0:performance.now()});setTimeout(hit,ST_P)};setTimeout(hit,ST_HIT)}
  await rollTray(`${att.n} ${melee?"fights":"shoots"} ${tgt.n}`,recs.map(r=>({head:`${r.name} · ${pl(r.hits.length,"attack")}`,stages:stagesFor(r),ctx:{att,tgt,rec:r,tw:w0}})));
- delete tgt.ghost;S.fxLine=null;
+ delete tgt.ghost;S.fxLine=null;rec({t:"at",a:att.id,b:tgt.id,melee:!!melee,dmg,dead:!alive(tgt).length,n:FL.burst.n});
  if(!alive(tgt).length){const kind=isVeh(tgt)||tgt.sp=="trike"?"boom":tgt.fac=="nec"?"phase":"fall";SFX.play(kind=="boom"?"boom":kind=="phase"?"phaseout":"fall");const [ax]=iso(att.x+.5,att.y+.5),[bx]=iso(tgt.x+.5,tgt.y+.5);
   S.wrecks.push({u:tgt,x:tgt.x,y:tgt.y,kind});if(bsOn)await bsFinish(true,kind);
   if(ANIM&&!RM){S.deaths.push({u:tgt,x:tgt.x,y:tgt.y,kind,dir:bx>=ax?1:-1,t0:performance.now(),burst:false});if(kind=="boom")S.shake={t0:performance.now(),dur:450}}}
@@ -759,7 +761,7 @@ const oddsCol=p=>p>=.67?"#7bd88f":p>=.34?"#f2c94c":"#ff8a73";
 function oddsTxt(o){return o.need?`Needs ${o.need}″ · ${Math.round(o.p*100)}%`:"Path blocked · 0%"}
 async function doMove(u,t,R=S.reach){const fb=engagedWith(u).length>0;const from=[u.x,u.y];
  let path=[[t.x,t.y]];if(R&&R.par){let c=[t.x,t.y],g=0;while(R.par[c[0]+","+c[1]]&&g++<60){c=R.par[c[0]+","+c[1]];path.unshift(c)}}else path.unshift(from);
- const mk=fb?"fb":u.f.adv?"adv":"move";
+ const mk=fb?"fb":u.f.adv?"adv":"move";if(path.length>1)rec({t:"mv",id:u.id,path,mk,adv:u.f.advR||0});
  u.x=t.x;u.y=t.y;u.f.moved=1;if(fb){u.f.fb=1;log(`${u.n} falls back`,u.owner)}S.mode=null;S.reach=null;
  if(path.length>1){const tp=path.map(([x,y])=>iso(x+.5,y+.5));let tl=0;for(let i=1;i<tp.length;i++)tl+=Math.hypot(tp[i][0]-tp[i-1][0],tp[i][1]-tp[i-1][1]);(S.trails=S.trails||[]).push({pts:tp,kind:mk,adv:u.f.advR||0,t0:performance.now(),dur:(ANIM&&!RM)?Math.min(1600,220+tl*3.2):0})}
  if(ANIM&&!RM&&path.length>1){const pts=path.map(([x,y])=>{const [a,b]=iso(x+.5,y+.5);return [a,b]});let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
@@ -779,7 +781,7 @@ async function doCharge(u,e){
  u.f.charged=1;S.mode=null;S.targets=[];S.fxLine={a:u,b:e,melee:true};S.stats[u.owner].ch++;if(opts.length)S.stats[u.owner].chOk++;
  await rollTray(`${u.n} charges ${e.n}`,[{ctx:{att:u,tgt:e,title:"Charge roll",need,tw:e.models[0].w},stages:[{label:`Charge · 2D6 · needs about ${need}"`,dice:[{v:a,cls:opts.length?"ok":"no"},{v:b,cls:opts.length?"ok":"no"}],sum:opts.length?`<b>${roll}" — charge succeeds!</b>`:`<span class="hurt">${roll}" — charge fails</span>`}]}]);
  S.fxLine=null;
- if(opts.length){opts.sort((p,q)=>p.c-q.c);const from=[u.x,u.y],dst=opts[0];u.x=dst.x;u.y=dst.y;
+ if(opts.length){opts.sort((p,q)=>p.c-q.c);const from=[u.x,u.y],dst=opts[0];u.x=dst.x;u.y=dst.y;rec({t:"ch",id:u.id,from,to:[dst.x,dst.y],tid:e.id,roll});
   if(ANIM&&!RM){const travel=Math.min(1500,240+150*Math.hypot(dst.x-from[0],dst.y-from[1]));
    u.anim={from,to:[dst.x,dst.y],tgt:[e.x,e.y],t0:performance.now(),travel};
    await sleep(CH_W+travel);
@@ -788,7 +790,7 @@ async function doCharge(u,e){
    await sleep(CH_R);delete u.anim}
   else fx(u,"CHARGE!","#ffe36a");
   S.focus=null;log(`${u.n} charge ${e.n} (rolled ${roll}) — success!`,u.owner)}
- else{S.focus=null;u.f.chargeFail=1;fx(u,"Failed","#c9ced4");log(`${u.n} charge ${e.n} (rolled ${roll}) — failed`,u.owner)}
+ else{rec({t:"cf",id:u.id,tid:e.id,roll});S.focus=null;u.f.chargeFail=1;fx(u,"Failed","#c9ced4");log(`${u.n} charge ${e.n} (rolled ${roll}) — failed`,u.owner)}
 }
 async function fightPhase(){
  S.fought=true;const p=S.active;const done=new Set();let any=false;
@@ -1562,11 +1564,11 @@ function unpackState(str){const d=JSON.parse(str),cl=v=>String(v==null?"":v).rep
  st.wrecks=(d.wrecks||[]).map(w=>({u:st.units.find(u=>u.id==w.id),x:num(w.x),y:num(w.y),kind:["fall","boom","phase"].includes(w.kind)?w.kind:"fall"})).filter(w=>w.u);return st}
 function readCfg(){return [0,1].map(p=>({f:$("f"+p).value,ai:MODE=="online"?false:$("ai"+p).value=="1",extra:$("ex"+p).checked&&!!EXTRA[$("f"+p).value],mob:$("mob"+p).checked&&$("f"+p).value=="ork",grots:$("f"+p).value=="ork"?+$("grot"+p).value:0,herd:$("herd"+p).checked,gun:$("gun"+p).value,nobm:$("nob"+p).value}))}
 function netPush(resume,result){if(!NET||NET.applying)return;
- const d={state:packState(),resume,turn:resume=="over"?-1:actor(),seq:++NET.seq,round:S.round,updated:new Date().toISOString()};if(resume=="over"){d.status="over";d.result=result||null}
+ const d={state:packState(),ev:(NET.ev||[]).slice(-60),resume,turn:resume=="over"?-1:actor(),seq:++NET.seq,round:S.round,updated:new Date().toISOString()};NET.ev=[];if(resume=="over"){d.status="over";d.result=result||null}
  NET.resume=resume;if(d.turn>=0&&d.turn!=NET.seat)NET.base=new Map(S.units.filter(u=>u.owner==NET.seat).map(u=>[u.id,alive(u).length]));const ref=NET.ref;NET.q=NET.q.then(()=>ref.update(d)).catch(e=>netErr(e));
  if(resume!="over"&&d.turn!=NET.seat){draw();panel()}}
 function netErr(e){const c=e&&e.code;toast(c=="permission-denied"?"The server refused that move. Make sure you're signed in with the account that is playing this game.":c=="quota_exceeded"||c=="resource-exhausted"?"The game couldn't be saved: the online storage is full. Remove some finished games.":c=="invalid_argument"?"Your move couldn't be saved: you need edit access to this simulator to play online.":"Your last move couldn't be saved. Check your connection; the game will keep trying.",null)}
-function netLeave(){if(NET){try{NET.unsub&&NET.unsub()}catch(e){}NET=null;$("netPill")&&$("netPill").remove()}}
+function netLeave(){if(NET){try{NET.unsub&&NET.unsub()}catch(e){}NET=null;$("netPill")&&$("netPill").remove()}$("linkB").style.display="none"}
 async function netOpen(id){netLeave();const db=LOB.db;if(!db)return;const ref=db.collection("games").doc(id);
  NET={id,ref,seat:0,seq:-1,q:Promise.resolve(),applying:false,players:null,oppName:"",resume:""};const me=NET;
  $("setup").style.display="none";$("splash").classList.remove("on");$("hint").textContent="Loading the game…";
@@ -1575,12 +1577,12 @@ async function netOpen(id){netLeave();const db=LOB.db;if(!db)return;const ref=db
   const d=snap.data();harvestNames([{d}]);me.players=Array.isArray(d.players)?d.players:[null,null];const si=me.players.indexOf(LOB.me);if(si<0){toast("You're not a player in that game.",null);netLeave();$("setup").style.display="flex";return}me.seat=si;
   const opp=me.players[1-si];me.oppName=opp?(LOB.names[opp]||""):"";if(opp&&!LOB.names[opp])nameOf([opp]).then(()=>{if(NET===me){me.oppName=LOB.names[opp]||"";panel()}});
   if(typeof d.seq!="number"||d.seq<=me.seq||snap.metadata.hasPendingWrites){if(S)panel();return}
-  const first=me.seq<0;me.seq=d.seq;me.resume=d.resume;applyGame(d,first)},e=>{if(NET===me){clearTimeout(t);$("hint").textContent="Lost the connection to this game. Reopen it from New game.";}})}
+  const first=me.seq<0,next=!first&&d.seq==me.seq+1;me.seq=d.seq;me.resume=d.resume;me.q2=(me.q2||Promise.resolve()).then(()=>next&&NET===me?replay(d.ev):null).catch(()=>{}).then(()=>{if(NET===me)applyGame(d,first)})},e=>{if(NET===me){clearTimeout(t);$("hint").textContent="Lost the connection to this game. Reopen it from New game.";}})}
 function applyGame(d,first){let st;try{st=unpackState(d.state)}catch(e){toast("That game's saved data couldn't be read.",null);return}
  const before=!first&&NET.base?NET.base:null;
  rollTok++;clearMat();bsKill();S=st;ANIM=$("animCk").checked;BSC_ON=$("bscCk").checked;$("setup").style.display="none";$("endS").style.display="none";setTimeout(msOnlineReveal,300);
  const el=$("log");el.innerHTML="";(S.logs||[]).forEach(([t,p])=>{const x=document.createElement("div");if(p>=0)x.className="p"+p;x.textContent=t;el.prepend(x)});
- if(!$("netPill")){const pl=document.createElement("span");pl.id="netPill";pl.className="netpill";$("turn").after(pl)}$("netPill").textContent=`Online · you are Player ${NET.seat+1}`;
+ if(!$("netPill")){const pl=document.createElement("span");pl.id="netPill";pl.className="netpill";$("turn").after(pl)}$("netPill").textContent=`Online · you are Player ${NET.seat+1}`;$("linkB").style.display=LOB.fb?"":"none";$("linkB").onclick=()=>copyInvite(NET.id);
  if(d.resume=="over"){NET.applying=true;S.over=false;const r=d.result||{};finish(r.w==null?null:+r.w,r.why?String(r.why).replace(/[^a-z ]/gi,""):null);NET.applying=false;return}
  if(actor()!=NET.seat){S.busy=false;draw();panel();return}
  if(before){NET.base=null;const lost=S.units.filter(u=>u.owner==NET.seat&&before.has(u.id)&&before.get(u.id)>0&&!alive(u).length).map(u=>u.n);if(lost.length)log(`While you were away you lost: ${lost.join(", ")}`,NET.seat)}
@@ -1668,7 +1670,7 @@ async function fbSignIn(){$("siB")&&($("siB").disabled=true);
  try{await LOB.auth.signInAnonymously()}catch(e){$("siB")&&($("siB").disabled=false);const c=e&&e.code||"";
   toast(c=="auth/operation-not-allowed"||c=="auth/admin-restricted-operation"?"Guest sign-in is switched off. In Firebase, turn on Authentication → Sign-in method → Anonymous.":"Couldn't sign in ("+(c||"network error")+"). Try again.",null)}}
 function copyInvite(id){const url=location.origin+location.pathname+"?game="+encodeURIComponent(id);
- const done=()=>toast("Invite link copied. Send it to your friend.",null);
+ const done=()=>toast("Game link copied. Use it to invite your friend, or to rejoin this game on this browser.",null);
  if(navigator.share&&COMPACT){navigator.share({title:"Waaaghammer 41k: join my battle",url}).catch(()=>{});return}
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>prompt("Copy this invite link:",url));else prompt("Copy this invite link:",url)}
 // ---- invitation screen (opened from an invite link)
@@ -1951,14 +1953,49 @@ const DOCI={tac:'<path d="M32 8l20 7v14c0 13-9 21-20 26C21 50 12 42 12 29V15z" f
 function docAsk(p,d,from){const o=$("docPop"),left=["tac","asl","dev"].filter(k=>!S.doct[p].used[k]&&k!=d).length;
  o.innerHTML=`<div class="dpc" role="dialog" aria-modal="true" aria-labelledby="dpT" aria-describedby="dpB"><div class="dpk">Combat Doctrine · Player ${p+1}</div>
   <div class="dpi"><svg viewBox="0 0 64 64">${DOCI[d]}</svg></div><h3 id="dpT">${DOC[d][0]}</h3><p id="dpB">${DOC[d][1]}</p>
-  <p class="dpn">Lasts until the end of this turn. Each doctrine can be used <b>once per battle</b>, and only one per turn.${left?` You'll have ${left} left after this.`:" This is your last one."}</p>
+  <p class="dpn">${TUT?"":"Activating it ends your Command phase. "}Lasts until the end of this turn. Each doctrine can be used <b>once per battle</b>, and only one per turn.${left?` You'll have ${left} left after this.`:" This is your last one."}</p>
   <div class="dpb"><button id="dpNo">Cancel</button><button class="pri" id="dpOk">Activate</button></div></div>`;
  o.classList.add("on");SFX.play("tick");const ok=$("dpOk"),no=$("dpNo");ok.focus({preventScroll:true});
  const close=()=>{o.classList.remove("on");o.innerHTML="";document.removeEventListener("keydown",key,true);if(from&&from.isConnected)from.focus({preventScroll:true})};
  const key=e=>{if(e.key=="Escape"){e.preventDefault();e.stopPropagation();close()}else if(e.key=="Tab"){e.preventDefault();(document.activeElement===ok?no:ok).focus()}};
  document.addEventListener("keydown",key,true);
  no.onclick=close;o.onclick=e=>{if(e.target===o)close()};
- ok.onclick=()=>{if(S.busy||S.doct[p].on||S.doct[p].used[d]){close();return}doctrine(p,d);close();SFX.play("gong");banner(DOC[d][0],"Active this turn");panel()}}
+ ok.onclick=()=>{if(S.busy||S.doct[p].on||S.doct[p].used[d]){close();return}doctrine(p,d);close();SFX.play("gong");banner(DOC[d][0],"Active this turn");panel();
+  if(!TUT&&S.phase==0&&S.active==p)setTimeout(()=>{if(S&&!S.over&&!S.busy&&S.phase==0&&S.active==p&&S.doct[p].on==d)endPhase()},800)}}
+
+// ---------------- online: replay the opponent's actions quickly ----------------
+function rec(e){if(NET&&!NET.applying&&S&&!S.over&&actor()==NET.seat)(NET.ev=NET.ev||[]).push(e)}
+const RPL={on:false,skip:false};cv.addEventListener("click",()=>{if(RPL.on)RPL.skip=true},true);
+async function replay(ev){if(!Array.isArray(ev)||!ev.length||!S||!ANIM||RM)return;
+ const U=id=>S.units.find(u=>u.id===id),F=.55,wait=ms=>RPL.skip?Promise.resolve():sleep(ms*F);
+ const okXY=p=>Array.isArray(p)&&p.length==2&&p.every(v=>Number.isInteger(v)&&v>=-1&&v<=40);
+ RPL.on=true;RPL.skip=false;S.busy=true;S.sel=null;S.mode=null;S.reach=null;S.targets=[];draw();panel();
+ const nm=NET&&NET.oppName||"Your opponent";$("hint").textContent=`${nm}'s moves · click the board to skip`;
+ try{for(const e of ev.slice(0,60)){if(RPL.skip||!S)break;
+  if(e.t=="mv"){const u=U(e.id);if(!u||!alive(u).length||!Array.isArray(e.path)||!e.path.every(okXY))continue;
+   const pts=e.path.map(([x,y])=>iso(x+.5,y+.5));let len=0;for(let i=1;i<pts.length;i++)len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+   const dur=Math.min(1600,220+len*3.2)*F,last=e.path[e.path.length-1];u.x=last[0];u.y=last[1];S.focus={a:u,b:u};
+   (S.trails=S.trails||[]).push({pts,kind:["move","adv","fb"].includes(e.mk)?e.mk:"move",adv:+e.adv||0,t0:performance.now(),dur});
+   u.anim={type:"move",pts,len,t0:performance.now(),dur};await sleep(dur);delete u.anim;await wait(120)}
+  else if(e.t=="ch"){const u=U(e.id),t=U(e.tid);if(!u||!t||!okXY(e.from)||!okXY(e.to))continue;S.focus={a:u,b:t};
+   fx(u,`Charge! (${+e.roll||"?"})`,"#ffe36a");SFX.play("charge");u.x=e.to[0];u.y=e.to[1];
+   const travel=Math.min(1500,240+150*Math.hypot(e.to[0]-e.from[0],e.to[1]-e.from[1]))*F;u.anim={from:e.from,to:e.to,tgt:[t.x,t.y],t0:performance.now(),travel};
+   await sleep(CH_W+travel);const [ax,ay]=iso(e.to[0]+.5,e.to[1]+.5),[bx,by]=iso(t.x+.5,t.y+.5),L=Math.hypot(bx-ax,by-ay)||1;
+   await sleep(CH_B);t.shove={t0:performance.now(),dx:(bx-ax)/L,dy:(by-ay)/L};S.bursts.push({x:(ax+bx)/2+(bx-ax)*.15,y:(ay+by)/2+(by-ay)*.15-26,t0:performance.now()});fx(t,"CRASH!","#ffe36a");
+   await sleep(CH_R*F);delete u.anim}
+  else if(e.t=="cf"){const u=U(e.id),t=U(e.tid);if(!u)continue;if(t)faceTo(u,t.x,t.y);S.focus={a:u,b:t||u};fx(u,`Charge failed (${+e.roll||"?"})`,"#c9ced4");await wait(700)}
+  else if(e.t=="at"){const a=U(e.a),b=U(e.b);if(!a||!b||!alive(b).length)continue;faceTo(a,b.x,b.y);if(e.melee)faceTo(b,a.x,a.y);S.focus={a,b};
+   const n=Math.max(1,Math.min(6,+e.n||3)),FL=S.fxLine={a,b,melee:!!e.melee,burst:{n,t0:performance.now()+150},strike:{t0:performance.now()}};
+   if(e.melee){setTimeout(()=>{if(S.fxLine!==FL)return;const [ax,ay]=iso(a.x+.5,a.y+.5),[bx,by]=iso(b.x+.5,b.y+.5),L=Math.hypot(bx-ax,by-ay)||1;
+     b.shove={t0:performance.now(),dx:(bx-ax)/L,dy:(by-ay)/L};SFX.play("clash");S.slashes.push({x:bx,y:by-30,dx:(bx-ax)/L,t0:performance.now()})},ST_HIT/_k);await sleep(ST_HIT+350)}
+   else await sleep(150+n*BR_GAP+BR_FLY+250);
+   if(S.fxLine===FL)S.fxLine=null;const dmg=Math.max(0,+e.dmg||0);
+   if(e.dead){const kind=isVeh(b)||b.sp=="trike"?"boom":b.fac=="nec"?"phase":"fall",[ax]=iso(a.x+.5,a.y+.5),[bx]=iso(b.x+.5,b.y+.5);
+    b.models.forEach(m=>{m.alive=false;m.w=0});SFX.play(kind=="boom"?"boom":kind=="phase"?"phaseout":"fall");
+    S.deaths.push({u:b,x:b.x,y:b.y,kind,dir:bx>=ax?1:-1,t0:performance.now(),burst:false});if(kind=="boom")S.shake={t0:performance.now(),dur:450};fx(b,"SLAIN","#ffd2c8");await wait(900)}
+   else{if(dmg)b.models[0].w=Math.max(1,b.models[0].w-dmg);fx(b,dmg?"-"+dmg:"No damage",dmg?"#ff6a4a":"#c9ced4");await wait(450)}}
+  S.focus=null}}
+ finally{RPL.on=false;RPL.skip=false;if(S){S.focus=null;S.fxLine=null;S.units.forEach(u=>delete u.anim)}}}
 
 function msSeenKey(id){return "msSeen:"+id}
 function msOnlineReveal(){if(!NET||!S||!S.ms)return;let seen=false;try{seen=localStorage.getItem(msSeenKey(NET.id))=="1"}catch(e){}
