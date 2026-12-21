@@ -162,6 +162,7 @@ th{color:var(--mute);font-weight:600}
 .ck2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:14px}.ck2 input{width:20px;height:20px}
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 0}.mode button.on{border-color:var(--acc);color:var(--acc);background:#3a2f0f}
 #lobby{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:none}
+#authBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;margin-bottom:6px}#authBar:empty{display:none}#authBar .gbtn{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#1f1f1f;border-color:#dadce0;font-weight:600}#authBar .lnk{margin-left:auto}
 #lobby h3{font-size:16px;margin:10px 0 6px}.gl{display:flex;flex-direction:column;gap:6px}
 .gr{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .gr .gi{flex:1;min-width:0}.gr .gt{font-weight:600;font-size:14px}.gr .gs{font-size:12.5px;color:var(--mute)}
@@ -296,12 +297,13 @@ body.tut #endB:disabled,body.tut #depDone:disabled{background:#33363b;color:#808
   <div class="box">
     <button class="setback" id="setBack">← Main menu</button><h2 id="setupT">Choose your armies</h2>
     <div class="mode"><button id="modeLocal" class="on" aria-pressed="true">Play on this device</button><button id="modeOnline" aria-pressed="false">Play online with a friend</button></div>
-    <p class="note" style="margin:0">Five battle rounds. At the end of each of your turns you score 1 VP for every objective you control. Most VP wins.</p>
+    <p class="note" style="margin:0">Five battle rounds. Each player draws a Primary Mission card that decides how they score VP. Most VP wins.</p>
     <div class="sides" id="sides"></div>
     <p class="note">Rules are simplified from the 11th edition datasheets: every model is its own unit, ruins give +1 to saves, walls block sight. Charges and fights resolve automatically once you choose them.</p>
     <p class="note" style="margin:0 0 12px">Sound, animations and battle scenes are in Options on the main menu.</p>
     <button class="pri" id="startBtn" style="width:100%">Start battle</button>
     <div id="lobby">
+      <div id="authBar"></div>
       <div class="lmsg" id="lobMsg">Connecting…</div>
       <h3>Your online games</h3><div class="gl" id="myGames"></div>
       <h3>Open games you can join</h3><div class="gl" id="openGames"></div>
@@ -1440,7 +1442,8 @@ function panel(msg){
  phaseBar();fightUI();msMini();const pc=$("phaseCard");
  if(!S){pc.innerHTML="";return}
  if(NET&&!S.over&&actor()!=NET.seat){abilPanel();const nm=NET.oppName||"your opponent",joined=NET.players&&NET.players[1];
-  pc.innerHTML=`<h3>${joined?"Waiting for "+esc(nm):"Waiting for someone to join"}</h3><p style="margin:0;color:var(--mute);font-size:14px">${joined?(S.phase==-1?"They're deploying their army.":`They're playing their turn${S.phase>=0&&S.phase<=4&&NET.resume=="phase"?" ("+PH[S.phase].toLowerCase()+" phase)":""}.`)+" The board updates as they finish each phase.":"Share this simulator with a friend. They open it, choose <b>Play online with a friend</b>, and join your game."}</p><p class="note" style="margin:8px 0 0">You'll hear a chime and see an alert when it's your turn.</p>`;
+  pc.innerHTML=`<h3>${joined?"Waiting for "+esc(nm):"Waiting for someone to join"}</h3><p style="margin:0;color:var(--mute);font-size:14px">${joined?(S.phase==-1?"They're deploying their army.":`They're playing their turn${S.phase>=0&&S.phase<=4&&NET.resume=="phase"?" ("+PH[S.phase].toLowerCase()+" phase)":""}.`)+" The board updates as they finish each phase.":LOB.fb?"Send your friend the invite link. They open it, enter a name, and join as Player 2.":"Share this simulator with a friend. They open it, choose <b>Play online with a friend</b>, and join your game."}</p>${!joined&&LOB.fb?`<button class="pri" id="invB" style="margin-top:8px">Copy invite link</button>`:""}<p class="note" style="margin:8px 0 0">You'll hear a chime and see an alert when it's your turn.</p>`;
+  if($("invB"))$("invB").onclick=()=>copyInvite(NET.id);
   $("hint").textContent=`Online · you are Player ${NET.seat+1}`;unitPanel();return}
  if(S.over){abilPanel();pc.innerHTML=`<h3>${msg||"Battle over"}</h3><p class="note">VP: Player 1 ${S.vp[0]} · Player 2 ${S.vp[1]}</p><button class="pri" onclick="document.getElementById('againB').click()">Play again</button>`;$("hint").textContent="Battle over";return}
  const p=S.active;
@@ -1549,14 +1552,14 @@ function netPush(resume,result){if(!NET||NET.applying)return;
  const d={state:packState(),resume,turn:resume=="over"?-1:actor(),seq:++NET.seq,round:S.round,updated:new Date().toISOString()};if(resume=="over"){d.status="over";d.result=result||null}
  NET.resume=resume;if(d.turn>=0&&d.turn!=NET.seat)NET.base=new Map(S.units.filter(u=>u.owner==NET.seat).map(u=>[u.id,alive(u).length]));const ref=NET.ref;NET.q=NET.q.then(()=>ref.update(d)).catch(e=>netErr(e));
  if(resume!="over"&&d.turn!=NET.seat){draw();panel()}}
-function netErr(e){const c=e&&e.code;toast(c=="quota_exceeded"?"The game couldn't be saved: the online storage is full. Remove some finished games.":c=="invalid_argument"?"Your move couldn't be saved: you need edit access to this simulator to play online.":"Your last move couldn't be saved. Check your connection; the game will keep trying.",null)}
+function netErr(e){const c=e&&e.code;toast(c=="permission-denied"?"The server refused that move. Make sure you're signed in with the account that is playing this game.":c=="quota_exceeded"||c=="resource-exhausted"?"The game couldn't be saved: the online storage is full. Remove some finished games.":c=="invalid_argument"?"Your move couldn't be saved: you need edit access to this simulator to play online.":"Your last move couldn't be saved. Check your connection; the game will keep trying.",null)}
 function netLeave(){if(NET){try{NET.unsub&&NET.unsub()}catch(e){}NET=null;$("netPill")&&$("netPill").remove()}}
 async function netOpen(id){netLeave();const db=LOB.db;if(!db)return;const ref=db.collection("games").doc(id);
  NET={id,ref,seat:0,seq:-1,q:Promise.resolve(),applying:false,players:null,oppName:"",resume:""};const me=NET;
  $("setup").style.display="none";$("splash").classList.remove("on");$("hint").textContent="Loading the game…";
  const t=setTimeout(()=>{if(NET===me&&me.seq<0)$("hint").textContent="Can't reach the game yet. It will appear when the connection returns."},10000);
  me.unsub=ref.onSnapshot(snap=>{if(NET!==me)return;clearTimeout(t);if(!snap.exists){if(!snap.metadata.fromCache){toast("That game was removed.",null);netLeave();$("setup").style.display="flex"}return}
-  const d=snap.data();me.players=Array.isArray(d.players)?d.players:[null,null];const si=me.players.indexOf(LOB.me);if(si<0){toast("You're not a player in that game.",null);netLeave();$("setup").style.display="flex";return}me.seat=si;
+  const d=snap.data();harvestNames([{d}]);me.players=Array.isArray(d.players)?d.players:[null,null];const si=me.players.indexOf(LOB.me);if(si<0){toast("You're not a player in that game.",null);netLeave();$("setup").style.display="flex";return}me.seat=si;
   const opp=me.players[1-si];me.oppName=opp?(LOB.names[opp]||""):"";if(opp&&!LOB.names[opp])nameOf([opp]).then(()=>{if(NET===me){me.oppName=LOB.names[opp]||"";panel()}});
   if(typeof d.seq!="number"||d.seq<=me.seq||snap.metadata.hasPendingWrites){if(S)panel();return}
   const first=me.seq<0;me.seq=d.seq;me.resume=d.resume;applyGame(d,first)},e=>{if(NET===me){clearTimeout(t);$("hint").textContent="Lost the connection to this game. Reopen it from New game.";}})}
@@ -1572,6 +1575,7 @@ function applyGame(d,first){let st;try{st=unpackState(d.state)}catch(e){toast("T
  else if(d.resume=="start")startTurn();
  else{S.busy=false;enterPhase()}}
 // ----- names, alerts -----
+function harvestNames(list){list.forEach(({d})=>{if(d&&d.names&&typeof d.names=="object")for(const k in d.names)if(typeof d.names[k]=="string")LOB.names[k]=d.names[k].slice(0,40)})}
 async function nameOf(ids){const u=LOB.user;if(!u||!u.profiles)return;try{const ps=await u.profiles(ids.filter(Boolean));for(const id in ps)if(ps[id]&&ps[id].name)LOB.names[id]=ps[id].name}catch(e){}}
 let toastAct=null,toastTm=0;
 function toast(text,act,id){$("toastT").textContent=text;toastAct=act;$("toastB").style.display=act?"":"none";$("toast").classList.add("on");clearTimeout(toastTm);toastTm=setTimeout(()=>$("toast").classList.remove("on"),act?20000:7000)}
@@ -1585,49 +1589,89 @@ function turnAlert(id,d){const opp=(d.players||[]).find(x=>x&&x!==LOB.me);const 
 // ----- lobby -----
 function setMode(m){MODE=m;$("modeLocal").classList.toggle("on",m=="local");$("modeOnline").classList.toggle("on",m=="online");$("modeLocal").setAttribute("aria-pressed",m=="local");$("modeOnline").setAttribute("aria-pressed",m=="online");
  $("lobby").style.display=m=="online"?"block":"none";[0,1].forEach(p=>{const l=$("ai"+p).closest("label");if(l)l.style.display=m=="online"?"none":""});
- $("startBtn").textContent=m=="online"?"Create online game (you'll be Player 1)":"Start battle";$("startBtn").disabled=m=="online"&&!LOB.ready;renderLobby()}
+ $("startBtn").textContent=m=="online"?(LOB.fb&&!LOB.me?"Enter your name below to play online":"Create online game (you'll be Player 1)"):"Start battle";$("startBtn").disabled=m=="online"&&!LOB.ready;renderLobby()}
 $("modeLocal").onclick=()=>setMode("local");$("modeOnline").onclick=()=>setMode("online");
 function statusLine(d){const me=LOB.me,seat=(d.players||[]).indexOf(me),opp=(d.players||[])[1-seat];const nm=opp?(LOB.names[opp]||"your opponent"):"";
  if(d.status=="over"){const r=d.result||{};return r.w==null||r.w<0?"Finished · draw":r.w==seat?"Finished · <b>you won</b>":`Finished · ${esc(nm)} won`}
  if(!opp)return d.turn==seat?"Nobody has joined yet · <b>deploy your army</b>":"Waiting for someone to join";
  return `vs ${esc(nm)} · Round ${+d.round||1} · ${d.turn==seat?"<b>Your turn</b>":"Their turn"}`}
-function renderLobby(){const mm=$("lobMsg");if(!mm)return;
+function renderLobby(){const mm=$("lobMsg");if(!mm)return;if(LOB.fb&&!LOB.me)return;
  if(!LOB.ready){mm.style.display="";return}
  mm.style.display="none";
  const mine=LOB.mine.slice().sort((a,b)=>(b.d.turn==b.d.players.indexOf(LOB.me)&&b.d.status!="over")-(a.d.turn==a.d.players.indexOf(LOB.me)&&a.d.status!="over")||String(b.d.updated).localeCompare(String(a.d.updated)));
  $("myGames").innerHTML=mine.length?mine.map(({id,d})=>{const seat=d.players.indexOf(LOB.me),host=seat==0,my=d.turn==seat&&d.status!="over";
-  return `<div class="gr ${my?"mine":""}"><div class="gi"><div class="gt">${esc(gameTitle(d))} <span class="gs">· you are Player ${seat+1}</span></div><div class="gs">${statusLine(d)}</div></div><div class="gbtns"><button class="pri" data-open="${esc(id)}">Open</button>${host&&(d.status!="playing")?`<button data-del="${esc(id)}" aria-label="Remove game">Remove</button>`:""}</div></div>`}).join(""):`<div class="lmsg">No games yet. Pick both armies above, then create a game.</div>`;
+  return `<div class="gr ${my?"mine":""}"><div class="gi"><div class="gt">${esc(gameTitle(d))} <span class="gs">· you are Player ${seat+1}</span></div><div class="gs">${statusLine(d)}</div></div><div class="gbtns"><button class="pri" data-open="${esc(id)}">Open</button>${LOB.fb&&host&&!d.players[1]&&d.status!="over"?`<button data-inv="${esc(id)}">Invite link</button>`:""}${host&&(d.status!="playing")?`<button data-del="${esc(id)}" aria-label="Remove game">Remove</button>`:""}</div></div>`}).join(""):`<div class="lmsg">No games yet. Pick both armies above, then create a game.</div>`;
  const open=LOB.open.filter(({d})=>Array.isArray(d.players)&&d.players[0]!==LOB.me&&!d.players[1]);
  $("openGames").innerHTML=open.length?open.map(({id,d})=>{const nm=LOB.names[d.players[0]]||"Someone";const a=Array.isArray(d.armies)?d.armies:[];
   return `<div class="gr"><div class="gi"><div class="gt">${esc(nm)}'s game: ${esc(gameTitle(d))}</div><div class="gs">You'd play ${esc(FAC[a[1]]?FAC[a[1]].n:"?")} as Player 2</div></div><div class="gbtns"><button class="pri" data-join="${esc(id)}">Join</button></div></div>`}).join(""):`<div class="lmsg">No open games right now.</div>`;
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>netOpen(b.dataset.open));
  document.querySelectorAll("[data-join]").forEach(b=>b.onclick=()=>netJoin(b.dataset.join,b));
+ document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>copyInvite(b.dataset.inv));
  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await LOB.db.collection("games").doc(b.dataset.del).delete()}catch(e){b.disabled=false;toast("Couldn't remove that game.",null)}})}
 async function netCreate(){const db=LOB.db;if(!db||!LOB.me)return;const b=$("startBtn");b.disabled=true;
  const cfg=readCfg();ANIM=$("animCk").checked;BSC_ON=$("bscCk").checked;rollTok++;clearMat();bsKill();netLeave();S=newState(cfg);S.logs=[];$("log").innerHTML="";log(`Battle begins: ${FAC[cfg[0].f].n} vs ${FAC[cfg[1].f].n}`);
  const now=new Date().toISOString(),ref=db.collection("games").doc();
- try{await ref.set({v:1,players:[LOB.me,null],status:"open",turn:0,resume:"deploy",seq:1,state:packState(),armies:[cfg[0].f,cfg[1].f],round:1,created:now,updated:now,result:null});b.disabled=false;netOpen(ref.id)}
- catch(e){b.disabled=false;S=null;const c=e&&e.code;toast(c=="invalid_argument"?"You need edit access to this simulator to create online games.":c=="quota_exceeded"?"Online storage is full. Remove some finished games first.":"Couldn't create the game. Try again in a moment.",null)}}
-async function netJoin(id,btn){const db=LOB.db;if(!db||!LOB.me)return;btn.disabled=true;const ref=db.collection("games").doc(id);
+ try{await ref.set({v:1,p0:LOB.me,p1:null,names:{[LOB.me]:LOB.myName||"Player 1"},players:[LOB.me,null],status:"open",turn:0,resume:"deploy",seq:1,state:packState(),armies:[cfg[0].f,cfg[1].f],round:1,created:now,updated:now,result:null});b.disabled=false;netOpen(ref.id)}
+ catch(e){b.disabled=false;S=null;const c=e&&e.code;toast(c=="permission-denied"?"The server refused to create the game. Check that the Firestore rules are published.":c=="invalid_argument"?"You need edit access to this simulator to create online games.":c=="quota_exceeded"||c=="resource-exhausted"?"Online storage is full. Remove some finished games first.":"Couldn't create the game. Try again in a moment.",null)}}
+async function netJoin(id,btn){const db=LOB.db;if(!db||!LOB.me)return;btn=btn||{};btn.disabled=true;const ref=db.collection("games").doc(id);
+ if(LOB.fb){try{await db.runTransaction(async tx=>{const s=await tx.get(ref);const d=s.exists?s.data():null;if(!d||!Array.isArray(d.players)||d.players[1]){const e=new Error("taken");e.code="taken";throw e}
+   tx.update(ref,{p1:LOB.me,players:[d.players[0],LOB.me],status:"playing",["names."+LOB.me]:LOB.myName||"Player 2",updated:new Date().toISOString()})});netOpen(id)}
+  catch(e){btn.disabled=false;toast(e&&e.code=="taken"?"That game has already been taken.":e&&e.code=="permission-denied"?"The server refused the join. Check that the Firestore rules are published.":"Couldn't join that game. Try again.",null)}return}
  try{const l=await ref.acquire({holder:LOB.me,ttlMs:5000});if(!l.acquired){toast("Someone else is joining that game right now.",null);btn.disabled=false;return}
   const s=await ref.get();const d=s.exists?s.data():null;if(!d||!Array.isArray(d.players)||d.players[1]){toast("That game has already been taken.",null);btn.disabled=false;return}
   await ref.update({players:[d.players[0],LOB.me],status:"playing",updated:new Date().toISOString()});netOpen(id)}
  catch(e){btn.disabled=false;toast(e&&e.code=="invalid_argument"?"You need edit access to this simulator to join games. Ask the owner to share it with you as an Editor.":"Couldn't join that game. Try again.",null)}}
-async function lobbyInit(){const C=window.claude;if(!C||!C.use){$("lobMsg").textContent="Online play isn't available here. Open the simulator in Claude while signed in.";return}
+async function lobbyInit(){const C=window.claude;if(C&&C.use)return lobbyClaude();return lobbyFirebase()}
+async function lobbyClaude(){const C=window.claude;
  const t=setTimeout(()=>{if(!LOB.ready)$("lobMsg").textContent="Still connecting to online games…"},10000);
  const [db,user]=await Promise.all([C.use("db"),C.use("user")]);
  if(!db||!user){clearTimeout(t);$("lobMsg").textContent="Online play needs you to be signed in to Claude, with access to this simulator.";return}
  const me=await user.id();if(!me){clearTimeout(t);$("lobMsg").textContent="Online play needs you to be signed in to Claude.";return}
  LOB.db=db;LOB.user=user;LOB.me=me;
  try{const cw=user.can?await user.can("data.write"):null;if(cw===false){$("lobMsg").textContent="You can watch games, but you need edit access to this simulator to create or join one. Ask its owner to share it with you as an Editor."}}catch(e){}
- const games=db.collection("games");
- games.where("players","array-contains",me).onSnapshot(q=>{clearTimeout(t);LOB.ready=true;if(MODE=="online")$("startBtn").disabled=false;
-  const first=!LOB.seen;LOB.seen=true;LOB.mine=q.docs.filter(x=>x.exists).map(x=>({id:x.id,d:x.data()})).filter(g=>Array.isArray(g.d.players));
+ watchGames(t)}
+function watchGames(t){const db=LOB.db,me=LOB.me,games=db.collection("games");LOB.unsubs=LOB.unsubs||[];
+ LOB.unsubs.push(games.where("players","array-contains",me).onSnapshot(q=>{clearTimeout(t);LOB.ready=true;if(MODE=="online")$("startBtn").disabled=false;
+  const first=!LOB.seen;LOB.seen=true;LOB.mine=q.docs.filter(x=>x.exists).map(x=>({id:x.id,d:x.data()})).filter(g=>Array.isArray(g.d.players));harvestNames(LOB.mine);
   nameOf([...new Set(LOB.mine.flatMap(g=>g.d.players))]).then(renderLobby);
   LOB.mine.forEach(({id,d})=>{const seat=d.players.indexOf(me),myTurn=d.status!="over"&&d.turn==seat&&!!d.players[1-seat];
-   const was=LOB.turnMine[id];LOB.turnMine[id]=myTurn;if(!first&&!q.metadata.fromCache&&myTurn&&was===false)turnAlert(id,d)});renderLobby()},e=>{clearTimeout(t);$("lobMsg").style.display="";$("lobMsg").textContent="Lost the connection to online games. Reload the page to try again."});
- games.where("status","==","open").onSnapshot(q=>{LOB.open=q.docs.filter(x=>x.exists).map(x=>({id:x.id,d:x.data()}));nameOf([...new Set(LOB.open.map(g=>(g.d.players||[])[0]))]).then(renderLobby);renderLobby()},e=>{});
+   const was=LOB.turnMine[id];LOB.turnMine[id]=myTurn;if(!first&&!q.metadata.fromCache&&myTurn&&was===false)turnAlert(id,d)});renderLobby()},e=>{clearTimeout(t);$("lobMsg").style.display="";$("lobMsg").textContent=e&&e.code=="permission-denied"?"The server refused access to online games. Check that the Firestore rules are published.":"Lost the connection to online games. Reload the page to try again."}));
+ LOB.unsubs.push(games.where("status","==","open").onSnapshot(q=>{LOB.open=q.docs.filter(x=>x.exists).map(x=>({id:x.id,d:x.data()}));harvestNames(LOB.open);nameOf([...new Set(LOB.open.map(g=>(g.d.players||[])[0]))]).then(renderLobby);renderLobby()},e=>{}));
  renderLobby()}
+// ---------------- Firebase (GitHub Pages edition) ----------------
+const FBCFG={apiKey:"AIzaSyBWVaIZHqH0NDDcCfOj6MeT0nik0jCxNhs",authDomain:"waaghammer41k.firebaseapp.com",projectId:"waaghammer41k",storageBucket:"waaghammer41k.firebasestorage.app",messagingSenderId:"506271827864",appId:"1:506271827864:web:9a8e27033cd04f6a554ded"};
+const FBV="10.14.1",INV=(()=>{try{return new URLSearchParams(location.search).get("game")}catch(e){return null}})();
+function loadJs(src){return new Promise((res,rej)=>{const x=document.createElement("script");x.src=src;x.onload=res;x.onerror=()=>rej(new Error("load"));document.head.appendChild(x)})}
+function guestName(){try{return (localStorage.getItem("guestName")||"").slice(0,24)}catch(e){return ""}}
+function authBar(){const b=$("authBar");if(!LOB.fb){b.innerHTML="";return}
+ if(LOB.me){b.innerHTML=`<span>Playing as <b>${esc(LOB.myName)}</b> <span style="color:var(--mute)">(guest)</span></span><button class="lnk" id="rnB">Change name</button>`;
+  $("rnB").onclick=()=>{const n=(prompt("Your name for online games:",LOB.myName)||"").trim().slice(0,24);if(!n||n==LOB.myName)return;setGuestName(n)}}
+ else{b.innerHTML=`<label style="display:flex;align-items:center;gap:6px">Your name <input id="gnI" maxlength="24" value="${esc(guestName())}" placeholder="e.g. Warboss Gutsmek" style="min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:#0b0d10;color:var(--ink);font:inherit;width:180px"></label><button class="pri" id="siB">Play as guest</button>`;
+  const go=()=>{const n=$("gnI").value.trim().slice(0,24);if(!n){$("gnI").focus();toast("Type a name so your opponent knows who you are.",null);return}try{localStorage.setItem("guestName",n)}catch(e){}fbSignIn()};
+  $("siB").onclick=go;$("gnI").onkeydown=e=>{if(e.key=="Enter")go()}}}
+async function setGuestName(n){LOB.myName=n;LOB.names[LOB.me]=n;try{localStorage.setItem("guestName",n)}catch(e){}authBar();renderLobby();
+ for(const {id,d} of LOB.mine)if(d.status!="over")LOB.db.collection("games").doc(id).update({["names."+LOB.me]:n}).catch(()=>{})}
+async function fbSignIn(){$("siB")&&($("siB").disabled=true);
+ try{await LOB.auth.signInAnonymously()}catch(e){$("siB")&&($("siB").disabled=false);const c=e&&e.code||"";
+  toast(c=="auth/operation-not-allowed"||c=="auth/admin-restricted-operation"?"Guest sign-in is switched off. In Firebase, turn on Authentication → Sign-in method → Anonymous.":"Couldn't sign in ("+(c||"network error")+"). Try again.",null)}}
+function copyInvite(id){const url=location.origin+location.pathname+"?game="+encodeURIComponent(id);
+ const done=()=>toast("Invite link copied. Send it to your friend.",null);
+ if(navigator.share&&COMPACT){navigator.share({title:"Waaaghammer 41k: join my battle",url}).catch(()=>{});return}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>prompt("Copy this invite link:",url));else prompt("Copy this invite link:",url)}
+async function checkInvite(){if(!INV||!LOB.me||checkInvite.done)return;checkInvite.done=1;try{history.replaceState(null,"",location.pathname)}catch(e){}
+ try{const s=await LOB.db.collection("games").doc(INV).get();if(!s.exists){toast("That invite link's game no longer exists.",null);return}const d=s.data(),pl=Array.isArray(d.players)?d.players:[];
+  if(pl.includes(LOB.me))netOpen(INV);else if(!pl[1])netJoin(INV,null);else toast("That game already has two players.",null)}catch(e){toast("Couldn't open the invited game.",null)}}
+async function lobbyFirebase(){const m=$("lobMsg");
+ if(location.protocol=="file:"){m.textContent="Online play works on the hosted site (focuscancel.github.io/waaaghammer-41k), not from a downloaded copy.";return}
+ if(INV)setTimeout(()=>{if(!S||S.over)openSetup("online")},400);
+ m.textContent="Connecting…";
+ try{if(!window.firebase){await loadJs(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app-compat.js`);await Promise.all(["auth","firestore"].map(k=>loadJs(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${k}-compat.js`)))}}
+ catch(e){m.textContent="Couldn't load online play. Check your connection and reload the page.";return}
+ const fb=window.firebase;if(!fb.apps.length)fb.initializeApp(FBCFG);LOB.fb=true;LOB.auth=fb.auth();LOB.db=fb.firestore();
+  LOB.auth.onAuthStateChanged(u=>{(LOB.unsubs||[]).forEach(f=>{try{f()}catch(e){}});LOB.unsubs=[];LOB.mine=[];LOB.open=[];LOB.ready=false;LOB.seen=false;LOB.turnMine={};
+  if(!u){LOB.me=null;LOB.myName="";authBar();m.style.display="";m.textContent=INV?"Enter a name to join the game you were invited to.":"Enter a name to create or join online games. Your games are saved on this device and browser.";$("myGames").innerHTML="";$("openGames").innerHTML="";if(MODE=="online")setMode("online");return}
+  LOB.me=u.uid;LOB.myName=(guestName()||u.displayName||"Player").slice(0,24);LOB.names[u.uid]=LOB.myName;authBar();if(MODE=="online")setMode("online");m.textContent="Loading your games…";
+  const t=setTimeout(()=>{if(!LOB.ready)m.textContent="Still connecting to online games…"},10000);watchGames(t);checkInvite()})}
 
 // ---------------- splash menu, options and tutorial ----------------
 const IC={
